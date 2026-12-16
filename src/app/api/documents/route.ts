@@ -1,0 +1,104 @@
+import { createDocument, findDocumentByUrl, listDocuments } from "@/lib/db/documents";
+import { ingestUrl } from "@/lib/ingest/url";
+import { ingestPdf } from "@/lib/ingest/pdf";
+import { ingestDocx } from "@/lib/ingest/docx";
+import { ingestMarkdown } from "@/lib/ingest/markdown";
+import { ingestText } from "@/lib/ingest/text";
+import { dataDir } from "@/lib/db";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { NextRequest } from "next/server";
+
+export const runtime = "nodejs";
+
+const MAX_FILE_SIZE = 30 * 1024 * 1024;
+
+export async function GET() {
+  return Response.json(listDocuments());
+}
+
+export async function POST(request: NextRequest) {
+  const contentType = request.headers.get("content-type") ?? "";
+
+  if (contentType.includes("application/json")) {
+    const body = await request.json();
+    const url = typeof body.url === "string" ? body.url.trim() : "";
+    if (!url) return Response.json({ error: "缺少網址" }, { status: 400 });
+
+    const existing = findDocumentByUrl(url);
+    if (existing) {
+      return Response.json({ id: existing.id, existing: true });
+    }
+
+    const result = await ingestUrl(url);
+    if (result.error) {
+      return Response.json({ error: result.error, title: result.title }, { status: 422 });
+    }
+
+    const doc = createDocument({
+      title: result.title,
+      sourceType: "url",
+      source: url,
+      lowConfidence: result.lowConfidence,
+      blocks: result.blocks,
+    });
+    return Response.json({ id: doc.id, title: doc.title });
+  }
+
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await request.formData();
+    const file = formData.get("file") as File | null;
+    if (!file) return Response.json({ error: "缺少檔案" }, { status: 400 });
+
+    if (file.size > MAX_FILE_SIZE) {
+      return Response.json({ error: "檔案超過 30 MB" }, { status: 422 });
+    }
+
+    const name = file.name.toLowerCase();
+    const ext = name.split(".").pop();
+    if (!ext || !["pdf", "docx", "md", "markdown", "txt"].includes(ext)) {
+      return Response.json({ error: "第一版接受 PDF、DOCX、Markdown 和純文字檔" }, { status: 422 });
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let result: { title: string; blocks: import("@/lib/types").Block[]; error?: string; lowConfidence?: boolean };
+
+    if (ext === "pdf") {
+      result = await ingestPdf(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength), file.name);
+    } else if (ext === "docx") {
+      result = await ingestDocx(buffer, file.name);
+    } else if (ext === "md" || ext === "markdown") {
+      result = ingestMarkdown(buffer.toString("utf-8"), file.name);
+    } else {
+      result = ingestText(buffer.toString("utf-8"), file.name);
+    }
+
+    if (result.error) {
+      return Response.json({ error: result.error, title: result.title }, { status: 422 });
+    }
+
+    const doc = createDocument({
+      title: result.title,
+      sourceType: ext === "pdf" ? "pdf" : ext === "docx" ? "docx" : ext === "md" || ext === "markdown" ? "markdown" : "text",
+      source: file.name,
+      lowConfidence: result.lowConfidence ?? false,
+      blocks: result.blocks,
+    });
+
+    const fileDir = path.join(dataDir(), "files", doc.id);
+    mkdirSync(fileDir, { recursive: true });
+    const filePath = path.join(fileDir, file.name);
+    writeFileSync(filePath, buffer);
+
+    const db = (await import("@/lib/db")).getDb();
+    db.prepare("INSERT INTO files (document_id, relative_path, original_name) VALUES (?, ?, ?)").run(
+      doc.id,
+      path.relative(dataDir(), filePath),
+      file.name
+    );
+
+    return Response.json({ id: doc.id, title: doc.title });
+  }
+
+  return Response.json({ error: "不支援的請求格式" }, { status: 400 });
+}
