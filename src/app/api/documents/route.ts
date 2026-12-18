@@ -1,9 +1,12 @@
-import { createDocument, findDocumentByUrl, listDocuments } from "@/lib/db/documents";
+import { createDocument, findDocumentByUrl, listDocuments, updateReader } from "@/lib/db/documents";
 import { ingestUrl } from "@/lib/ingest/url";
 import { ingestPdf } from "@/lib/ingest/pdf";
 import { ingestDocx } from "@/lib/ingest/docx";
 import { ingestMarkdown } from "@/lib/ingest/markdown";
 import { ingestText } from "@/lib/ingest/text";
+import { materializeImages, rewriteImageNodes } from "@/lib/ingest/media";
+import type { PendingImage } from "@/lib/ingest/html-reader";
+import type { ReaderNode } from "@/lib/types";
 import { dataDir } from "@/lib/db";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -41,7 +44,9 @@ export async function POST(request: NextRequest) {
       source: url,
       lowConfidence: result.lowConfidence,
       blocks: result.blocks,
+      reader: result.reader,
     });
+    await attachImages(doc.id, result.reader, result.images);
     return Response.json({ id: doc.id, title: doc.title });
   }
 
@@ -61,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    let result: { title: string; blocks: import("@/lib/types").Block[]; error?: string; lowConfidence?: boolean };
+    let result: { title: string; blocks: import("@/lib/types").Block[]; reader?: ReaderNode[] | null; images?: PendingImage[]; error?: string; lowConfidence?: boolean };
 
     if (ext === "pdf") {
       result = await ingestPdf(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength), file.name);
@@ -83,7 +88,9 @@ export async function POST(request: NextRequest) {
       source: file.name,
       lowConfidence: result.lowConfidence ?? false,
       blocks: result.blocks,
+      reader: result.reader,
     });
+    await attachImages(doc.id, result.reader ?? null, result.images ?? []);
 
     const fileDir = path.join(dataDir(), "files", doc.id);
     mkdirSync(fileDir, { recursive: true });
@@ -101,4 +108,10 @@ export async function POST(request: NextRequest) {
   }
 
   return Response.json({ error: "不支援的請求格式" }, { status: 400 });
+}
+
+async function attachImages(documentId: string, reader: ReaderNode[] | null | undefined, images: PendingImage[]) {
+  if (!reader || images.length === 0) return;
+  const saved = await materializeImages(documentId, images);
+  updateReader(documentId, rewriteImageNodes(reader, saved, documentId));
 }

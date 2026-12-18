@@ -18,6 +18,7 @@ function init(database: DatabaseSync) {
       source TEXT NOT NULL,
       low_confidence INTEGER NOT NULL DEFAULT 0,
       scroll_top INTEGER NOT NULL DEFAULT 0,
+      pinned INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -70,6 +71,19 @@ function init(database: DatabaseSync) {
       start INTEGER NOT NULL,
       end INTEGER NOT NULL,
       content TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS marks (
+      id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      block_id TEXT NOT NULL,
+      quote TEXT NOT NULL,
+      start INTEGER NOT NULL,
+      end INTEGER NOT NULL,
+      color TEXT,
+      font_size INTEGER,
+      font_weight INTEGER,
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS settings (
@@ -90,6 +104,17 @@ function init(database: DatabaseSync) {
       original_name TEXT NOT NULL
     );
   `);
+    addColumn(database, "ALTER TABLE documents ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+    addColumn(database, "ALTER TABLE documents ADD COLUMN reader_json TEXT");
+  addColumn(database, "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+}
+
+function addColumn(database: DatabaseSync, sql: string) {
+  try {
+    database.exec(sql);
+  } catch {
+    // Column already exists on databases created before this field.
+  }
 }
 
 export function getDb(): DatabaseSync {

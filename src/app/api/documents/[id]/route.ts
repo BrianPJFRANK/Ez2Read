@@ -1,6 +1,10 @@
-import { getDocument, getBlocks, updateScrollTop } from "@/lib/db/documents";
+import { getDocument, getBlocks, updateScrollTop, setDocumentPinned, renameDocument, deleteDocument } from "@/lib/db/documents";
 import { getAnalysis } from "@/lib/db/analyses";
 import { listNotes } from "@/lib/db/notes";
+import { listMarks } from "@/lib/db/marks";
+import { dataDir } from "@/lib/db";
+import { rmSync } from "node:fs";
+import path from "node:path";
 import type { NextRequest } from "next/server";
 
 export const runtime = "nodejs";
@@ -23,6 +27,7 @@ export async function GET(
     analysis: analysisData?.analysis ?? null,
     highlights: analysisData?.highlights ?? [],
     notes,
+    marks: listMarks(id),
   });
 }
 
@@ -35,5 +40,22 @@ export async function PATCH(
   if (typeof body.scrollTop === "number" && Number.isFinite(body.scrollTop)) {
     updateScrollTop(id, Math.max(0, Math.floor(body.scrollTop)));
   }
+  if (typeof body.pinned === "boolean") {
+    setDocumentPinned(id, body.pinned);
+  }
+  if (typeof body.title === "string" && body.title.trim()) {
+    renameDocument(id, body.title.trim());
+  }
+  return Response.json({ ok: true });
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  if (!getDocument(id)) return Response.json({ error: "找不到文件" }, { status: 404 });
+  rmSync(path.join(dataDir(), "files", id), { recursive: true, force: true });
+  deleteDocument(id);
   return Response.json({ ok: true });
 }

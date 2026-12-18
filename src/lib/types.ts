@@ -17,6 +17,17 @@ export interface BlockLink {
 
 export type SourceType = "url" | "pdf" | "docx" | "markdown" | "text";
 
+export type ReaderNode =
+  | { type: "heading"; level: number; blockId: string }
+  | { type: "paragraph"; blockId: string }
+  | { type: "list"; ordered: boolean; items: { blockId: string }[] }
+  | { type: "quote"; blockId: string }
+  | { type: "code"; blockId: string }
+  | { type: "table"; blockId: string; rows: string[][] }
+  | { type: "image"; src: string; alt: string }
+  | { type: "video"; src: string; kind: "file" | "youtube" | "vimeo" }
+  | { type: "audio"; src: string; kind: "file" | "embed"; poster: string; title: string; duration: string };
+
 export interface DocumentRow {
   id: string;
   title: string;
@@ -24,6 +35,8 @@ export interface DocumentRow {
   source: string;
   lowConfidence: boolean;
   scrollTop: number;
+  pinned: boolean;
+  reader: ReaderNode[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -86,6 +99,20 @@ export interface Note {
   start: number;
   end: number;
   content: string;
+  pinned: boolean;
+  createdAt: string;
+}
+
+export interface Mark {
+  id: string;
+  documentId: string;
+  blockId: string;
+  quote: string;
+  start: number;
+  end: number;
+  color: string | null;
+  fontSize: number | null;
+  fontWeight: number | null;
   createdAt: string;
 }
 
@@ -111,6 +138,7 @@ export interface DocumentListItem {
   sourceType: SourceType;
   hasAnalysis: boolean;
   hasNotes: boolean;
+  pinned: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -24,7 +24,7 @@ export async function ingestPdf(buffer: ArrayBuffer, fileName: string): Promise<
     }
 
     if (segments.length === 0) {
-      return { title: fileName, blocks: [], error: "PDF 沒有文字層" };
+      return { title: fileName.replace(/\.pdf$/i, ""), blocks: [] };
     }
 
     return {
