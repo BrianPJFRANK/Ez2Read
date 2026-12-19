@@ -2,7 +2,12 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+function resolveDataDir() {
+  const fromEnv = process.env.EZ2READ_DATA_DIR?.trim();
+  return fromEnv ? path.resolve(fromEnv) : path.join(process.cwd(), "data");
+}
+
+const DATA_DIR = resolveDataDir();
 const DB_PATH = path.join(DATA_DIR, "ez2read.sqlite");
 
 let db: DatabaseSync | null = null;

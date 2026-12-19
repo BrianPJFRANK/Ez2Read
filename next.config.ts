@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  outputFileTracingExcludes: {
+    "/*": ["./data/**/*"],
+    "/api/*": ["./data/**/*"],
+    "next-server": ["./data/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

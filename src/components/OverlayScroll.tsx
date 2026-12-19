@@ -79,6 +79,7 @@ export const OverlayScroll = forwardRef<HTMLDivElement, Props>(function OverlayS
     const thumbWidth = Math.max(28, (el.clientWidth / el.scrollWidth) * el.clientWidth);
     const track = Math.max(1, el.clientWidth - thumbWidth);
     function move(e: PointerEvent) {
+      if (!el) return;
       el.scrollLeft = startLeft + ((e.clientX - startX) / track) * maxScroll;
     }
     function up() {
