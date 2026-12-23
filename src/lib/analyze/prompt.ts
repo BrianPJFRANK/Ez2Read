@@ -1,17 +1,21 @@
-import type { Block } from "@/lib/types";
+import type { Block, SummaryLanguage } from "@/lib/types";
 import type { ChatMessage } from "./llm";
+
+function languageInstruction(language: SummaryLanguage, extra: string) {
+  if (language === "zh-Hant") return `${extra}一律使用繁體中文。`;
+  if (language === "zh-Hans") return `${extra}一律使用简体中文。`;
+  if (language === "en") return `${extra}一律使用英文。`;
+  return `${extra}使用與文章正文相同的語言。`;
+}
 
 export function buildChunkPrompt(
   title: string,
-  language: "follow" | "zh-tw",
+  language: SummaryLanguage,
   blocks: Block[],
   contextBlocks: Block[],
   truncated: boolean
 ): ChatMessage[] {
-  const langInstruction =
-    language === "zh-tw"
-      ? "摘要、要點、大綱、詞彙、思考問題、以及每則重點的理由，一律使用繁體中文。"
-      : "摘要、要點、大綱、詞彙、思考問題、以及每則重點的理由，使用與文章正文相同的語言。";
+  const langInstruction = languageInstruction(language, "摘要、要點、大綱、詞彙、思考問題、以及每則重點的理由，");
 
   const blockJson = JSON.stringify(
     blocks.map((b) => ({ id: b.id, type: b.type, text: b.text }))
@@ -38,17 +42,14 @@ export function buildChunkPrompt(
 
 export function buildMergePrompt(
   title: string,
-  language: "follow" | "zh-tw",
+  language: SummaryLanguage,
   chunkSummaries: string[],
   candidates: { id: string; blockId: string; quote: string; category: string; reason: string }[],
   outlines: { title: string; blockId: string }[],
   glossaries: { term: string; definition: string; blockId: string }[],
   allQuestions: string[]
 ): ChatMessage[] {
-  const langInstruction =
-    language === "zh-tw"
-      ? "摘要、要點、大綱、詞彙、思考問題，一律使用繁體中文。"
-      : "摘要、要點、大綱、詞彙、思考問題，使用與文章正文相同的語言。";
+  const langInstruction = languageInstruction(language, "摘要、要點、大綱、詞彙、思考問題，");
 
   const system = `你是閱讀輔助工具。你根據各批摘要與已核對的重點候選，寫出整篇的摘要並選出最重要的重點。回傳必須是 JSON。${langInstruction}`;
 

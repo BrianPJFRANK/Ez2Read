@@ -1,5 +1,6 @@
 import { deleteNote, updateNote } from "@/lib/db/notes";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -13,7 +14,7 @@ export async function PATCH(
   if (typeof body.content === "string") patch.content = body.content;
   if (typeof body.pinned === "boolean") patch.pinned = body.pinned;
   const note = updateNote(noteId, patch);
-  if (!note) return Response.json({ error: "找不到筆記" }, { status: 404 });
+  if (!note) return Response.json({ error: serverT("noteMissing") }, { status: 404 });
   return Response.json(note);
 }
 

@@ -100,7 +100,8 @@ function init(database: DatabaseSync) {
       context_tokens INTEGER NOT NULL DEFAULT 32000,
       font_size INTEGER NOT NULL DEFAULT 18,
       reader_width TEXT NOT NULL DEFAULT 'medium',
-      theme TEXT NOT NULL DEFAULT 'light'
+      theme TEXT NOT NULL DEFAULT 'light',
+      ui_language TEXT NOT NULL DEFAULT 'zh-Hant'
     );
     INSERT OR IGNORE INTO settings (id) VALUES (1);
     CREATE TABLE IF NOT EXISTS files (
@@ -112,6 +113,7 @@ function init(database: DatabaseSync) {
     addColumn(database, "ALTER TABLE documents ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
     addColumn(database, "ALTER TABLE documents ADD COLUMN reader_json TEXT");
   addColumn(database, "ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+  addColumn(database, "ALTER TABLE settings ADD COLUMN ui_language TEXT NOT NULL DEFAULT 'zh-Hant'");
 }
 
 function addColumn(database: DatabaseSync, sql: string) {

@@ -18,6 +18,29 @@ body {
   color: var(--foreground);
 }
 
+@keyframes settings-saved-hint {
+  0% {
+    opacity: 0;
+    transform: translate(1.25rem, -50%);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(1.25rem, -50%);
+  }
+}
+
+.settings-saved-hint {
+  animation: settings-saved-hint 2s ease-out forwards;
+}
+
 .textLayer {
   position: absolute;
   text-align: initial;

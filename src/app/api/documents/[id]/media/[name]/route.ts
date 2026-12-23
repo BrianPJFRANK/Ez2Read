@@ -3,6 +3,7 @@ import { createReadStream, statSync } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -20,16 +21,16 @@ export async function GET(
   { params }: { params: Promise<{ id: string; name: string }> }
 ) {
   const { id, name } = await params;
-  if (!/^[\w.-]+$/.test(name)) return new Response("找不到圖片", { status: 404 });
+  if (!/^[\w.-]+$/.test(name)) return new Response(serverT("imageMissing"), { status: 404 });
 
   const mediaDir = path.resolve(dataDir(), "files", id, "media");
   const absolute = path.resolve(mediaDir, name);
   const root = mediaDir + path.sep;
-  if (!absolute.startsWith(root)) return new Response("找不到圖片", { status: 404 });
+  if (!absolute.startsWith(root)) return new Response(serverT("imageMissing"), { status: 404 });
 
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const type = TYPES[ext];
-  if (!type) return new Response("找不到圖片", { status: 404 });
+  if (!type) return new Response(serverT("imageMissing"), { status: 404 });
 
   try {
     const size = statSync(absolute).size;
@@ -42,6 +43,6 @@ export async function GET(
       },
     });
   } catch {
-    return new Response("找不到圖片", { status: 404 });
+    return new Response(serverT("imageMissing"), { status: 404 });
   }
 }

@@ -1,26 +1,29 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, Suspense } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, Suspense, type ReactNode } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import type { DocumentListItem, Settings, DocumentRow, Block, Analysis, Highlight, Note, Mark, SummaryLanguage } from "@/lib/types";
+import type { DocumentListItem, Settings, DocumentRow, Block, Analysis, Highlight, Note, Mark, SummaryLanguage, ThemeMode } from "@/lib/types";
 import { OverlayScroll } from "@/components/OverlayScroll";
 import { PdfReader } from "@/components/PdfReader";
 import { ReaderArticle } from "@/components/ReaderArticle";
+import { SettingsDialog } from "@/components/SettingsDialog";
+import { useI18n } from "@/components/LanguageProvider";
+import { AnalysisIcon, ArticleLoadingIcon, MoleculeLoader, NotesIcon } from "@/components/StageGraphics";
 
 const CATEGORIES = [
-  { key: "claim", label: "論點", color: "bg-amber-200/60" },
-  { key: "evidence", label: "證據", color: "bg-blue-200/60" },
-  { key: "definition", label: "定義", color: "bg-green-200/60" },
-  { key: "conclusion", label: "結論", color: "bg-purple-200/60" },
+  { key: "claim", labelKey: "claim", color: "bg-amber-200/60" },
+  { key: "evidence", labelKey: "evidence", color: "bg-blue-200/60" },
+  { key: "definition", labelKey: "definition", color: "bg-green-200/60" },
+  { key: "conclusion", labelKey: "conclusion", color: "bg-purple-200/60" },
 ] as const;
 
 const FONT_SIZES = [14, 16, 18, 20, 22];
 
 const MARK_COLORS = ["#fde68a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#ddd6fe"];
 const WEIGHTS = [
-  { value: 400, label: "常規" },
-  { value: 500, label: "中等" },
-  { value: 700, label: "粗體" },
+  { value: 400, labelKey: "weightRegular" },
+  { value: 500, labelKey: "weightMedium" },
+  { value: 700, labelKey: "weightBold" },
 ] as const;
 
 type FocusTarget = { blockId: string; start: number | null; end: number | null };
@@ -81,10 +84,11 @@ function LibraryRow({
   onToggle: () => void;
   onMenu: (x: number, y: number) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="group relative mb-0.5 flex items-center">
       <span className={`overflow-hidden transition-all duration-200 ${selecting ? "mr-1 w-5 opacity-100" : "w-0 opacity-0"}`}>
-        <CheckCircle selected={selected} onClick={onToggle} label="選取" />
+        <CheckCircle selected={selected} onClick={onToggle} label={t("select")} />
       </span>
       {renaming ? (
         <input
@@ -111,7 +115,7 @@ function LibraryRow({
       {!selecting && !renaming && (
         <button
           type="button"
-          aria-label="更多"
+          aria-label={t("more")}
           onClick={(event) => {
             event.stopPropagation();
             const rect = event.currentTarget.getBoundingClientRect();
@@ -200,6 +204,7 @@ function Menu({
   items: { label: string; onClick: () => void; danger?: boolean }[];
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   useLayoutEffect(() => {
@@ -216,7 +221,7 @@ function Menu({
   }, [x, y]);
   return (
     <>
-      <button type="button" aria-label="關閉選單" className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
+      <button type="button" aria-label={t("closeMenu")} className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
       <div ref={menuRef} className="fixed z-50 min-w-32 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900" style={{ left: x + offset.x, top: y + offset.y }}>
         {items.map((item) => (
           <button
@@ -236,10 +241,85 @@ function Menu({
   );
 }
 
+const ANALYSIS_LANGUAGES: { id: SummaryLanguage; labelKey?: "followArticle"; label?: string }[] = [
+  { id: "follow", labelKey: "followArticle" },
+  { id: "en", label: "English" },
+  { id: "zh-Hans", label: "简体中文" },
+  { id: "zh-Hant", label: "繁體中文" },
+];
+
+function AnalysisLanguageMenu({
+  value,
+  onChange,
+}: {
+  value: SummaryLanguage;
+  onChange: (value: SummaryLanguage) => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const current = ANALYSIS_LANGUAGES.find((item) => item.id === value) ?? ANALYSIS_LANGUAGES[0];
+  const currentLabel = current.labelKey ? t(current.labelKey) : current.label ?? "";
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    window.addEventListener("mousedown", onPointer);
+    return () => window.removeEventListener("mousedown", onPointer);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-label={t("analysisLanguage")}
+        aria-expanded={open}
+        onClick={() => setOpen((currentOpen) => !currentOpen)}
+        className="flex h-9 min-w-36 items-center rounded-full border border-neutral-300 bg-transparent px-3 text-sm text-neutral-900 dark:border-neutral-600 dark:text-neutral-100"
+      >
+        <span className="flex-1 text-center">{currentLabel}</span>
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6">
+          {open ? <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 7.5L6 4l3.5 3.5" /> : <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 4.5L6 8l3.5-3.5" />}
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 z-20 mt-1 min-w-full overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+          {ANALYSIS_LANGUAGES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onChange(item.id);
+                setOpen(false);
+              }}
+              className={`block w-full px-3 py-2 text-center text-sm hover:bg-neutral-50 dark:hover:bg-neutral-800 ${item.id === value ? "text-neutral-900 dark:text-white" : "text-neutral-600 dark:text-neutral-300"}`}
+            >
+              {item.labelKey ? t(item.labelKey) : item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StageEmpty({ icon, text, children }: { icon: ReactNode; text: string; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-48 flex-1 flex-col items-center justify-center px-6 text-center">
+      <div className="text-neutral-900 dark:text-neutral-100">{icon}</div>
+      <p className="mt-4 max-w-56 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">{text}</p>
+      {children}
+    </div>
+  );
+}
+
 function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const docId = searchParams.get("doc");
+  const { t } = useI18n();
 
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -262,18 +342,9 @@ function HomeContent() {
   const [viewZoom, setViewZoom] = useState(1);
   const [erasing, setErasing] = useState(false);
   const [readerWidth, setReaderWidth] = useState<"narrow" | "medium" | "wide">("medium");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<ThemeMode>("light");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSaved, setSettingsSaved] = useState(false);
-  const [settingsForm, setSettingsForm] = useState({
-    baseUrl: "",
-    apiKey: "",
-    model: "",
-    summaryLanguage: "follow" as SummaryLanguage,
-    contextTokens: 32000,
-  });
-  const settingsSeeded = useRef(false);
   const readerRef = useRef<HTMLDivElement>(null);
   const handPan = useRef(false);
   const focusHostRef = useRef<HTMLDivElement>(null);
@@ -321,17 +392,23 @@ function HomeContent() {
       setHighlights([]);
       setNotes([]);
       setMarks([]);
+      setLoading(false);
+      setImporting(false);
       return;
     }
     loadDocument(docId);
   }, [docId]);
 
   useEffect(() => {
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && media.matches);
+      document.documentElement.classList.toggle("dark", dark);
+    };
+    apply();
+    if (theme !== "system") return;
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
   }, [theme]);
 
   useEffect(() => {
@@ -344,32 +421,6 @@ function HomeContent() {
     setNotesHeight(Math.max(160, Math.round(pane.clientHeight / 3)));
   }, [docId]);
 
-  useEffect(() => {
-    if (!settingsOpen) {
-      settingsSeeded.current = false;
-      return;
-    }
-    if (!settings || settingsSeeded.current) return;
-    settingsSeeded.current = true;
-    setSettingsForm({
-      baseUrl: settings.baseUrl,
-      apiKey: "",
-      model: settings.model,
-      summaryLanguage: settings.summaryLanguage,
-      contextTokens: settings.contextTokens,
-    });
-    setSettingsSaved(false);
-  }, [settingsOpen, settings]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") closeSettings();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen]);
-
   async function loadDocuments() {
     const res = await fetch("/api/documents");
     const data = await res.json();
@@ -378,19 +429,26 @@ function HomeContent() {
 
   async function loadDocument(id: string) {
     setLoading(true);
-    const res = await fetch(`/api/documents/${id}`);
-    const data = await res.json();
-    setDoc(data.document);
-    setBlocks(data.blocks);
-    setAnalysis(data.analysis);
-    setHighlights(data.highlights);
-    setNotes(data.notes);
-    setMarks(data.marks ?? []);
-    setLoading(false);
-
-    setTimeout(() => {
-      window.scrollTo(0, data.document.scrollTop);
-    }, 100);
+    try {
+      const res = await fetch(`/api/documents/${id}`);
+      const data = await res.json();
+      if (!res.ok || !data.document) {
+        setDoc(null);
+        return;
+      }
+      setDoc(data.document);
+      setBlocks(data.blocks);
+      setAnalysis(data.analysis);
+      setHighlights(data.highlights);
+      setNotes(data.notes);
+      setMarks(data.marks ?? []);
+      setTimeout(() => {
+        window.scrollTo(0, data.document.scrollTop);
+      }, 100);
+    } finally {
+      setLoading(false);
+      setImporting(false);
+    }
   }
 
   async function importUrl(e: React.FormEvent) {
@@ -404,9 +462,9 @@ function HomeContent() {
       body: JSON.stringify({ url: urlInput.trim() }),
     });
     const data = await res.json();
-    setImporting(false);
     if (!res.ok) {
-      setImportError(data.error ?? "匯入失敗");
+      setImporting(false);
+      setImportError(data.error ?? t("importFailed"));
       return;
     }
     setUrlInput("");
@@ -427,9 +485,9 @@ function HomeContent() {
     formData.append("file", file);
     const res = await fetch("/api/documents", { method: "POST", body: formData });
     const data = await res.json();
-    setImporting(false);
     if (!res.ok) {
-      setImportError(data.error ?? "匯入失敗");
+      setImporting(false);
+      setImportError(data.error ?? t("importFailed"));
       return;
     }
     await loadDocuments();
@@ -480,7 +538,12 @@ function HomeContent() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
-    });
+    }).then((response) => response.json()).then((next: Settings) => setSettings(next)).catch(() => undefined);
+  }
+
+  function chooseAnalysisLanguage(next: SummaryLanguage) {
+    setSettings((current) => current ? { ...current, summaryLanguage: next } : current);
+    saveSettings({ summaryLanguage: next });
   }
 
   function changeViewZoom(delta: number) {
@@ -531,7 +594,7 @@ function HomeContent() {
     eraseMarkAt(event.target);
   }
 
-  function chooseTheme(next: "light" | "dark") {
+  function chooseTheme(next: ThemeMode) {
     setTheme(next);
     setSettings((current) => (current ? { ...current, theme: next } : current));
     saveSettings({ theme: next });
@@ -542,19 +605,6 @@ function HomeContent() {
     if (searchParams.get("settings") === "1") {
       router.replace(docId ? `/?doc=${docId}` : "/");
     }
-  }
-
-  async function saveSettingsForm(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settingsForm),
-    });
-    const next = (await res.json()) as Settings;
-    setSettings(next);
-    setSettingsForm((current) => ({ ...current, apiKey: "" }));
-    setSettingsSaved(true);
   }
 
   function focusOn(blockId: string, needle?: string, start?: number, end?: number) {
@@ -1105,6 +1155,9 @@ function HomeContent() {
   }
 
   const widthClass = readerWidth === "narrow" ? "max-w-2xl" : readerWidth === "medium" ? "max-w-3xl" : "max-w-4xl";
+  const contentLoading = importing || loading;
+  const hasContent = Boolean(doc);
+  const analysisLanguage = settings?.summaryLanguage ?? "follow";
 
   const sidebar = (
     <div className={`flex h-full flex-col border-r border-neutral-200 bg-white transition-all dark:border-neutral-800 dark:bg-neutral-950 ${sidebarCollapsed ? "w-14" : "w-72"}`}>
@@ -1116,7 +1169,7 @@ function HomeContent() {
         )}
         <button
           onClick={() => setSidebarCollapsed((v) => !v)}
-          aria-label={sidebarCollapsed ? "展開側邊欄" : "收起側邊欄"}
+          aria-label={sidebarCollapsed ? t("expandSidebar") : t("collapseSidebar")}
           className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1133,10 +1186,10 @@ function HomeContent() {
           <div className="px-3">
             {docSelectMode ? (
               <div className="flex items-center justify-between px-1 py-2">
-                <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">選擇內容</span>
+                <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">{t("selectItems")}</span>
                 <button
                   type="button"
-                  aria-label="取消選擇"
+                  aria-label={t("cancelSelection")}
                   onClick={() => {
                     setDocSelectMode(false);
                     setSelectedDocIds([]);
@@ -1153,7 +1206,7 @@ function HomeContent() {
                 onClick={() => router.push("/")}
                 className="w-full rounded-lg bg-neutral-900 px-3 py-2.5 text-left text-sm font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
               >
-                開啟新內容
+                {t("openNew")}
               </button>
             )}
           </div>
@@ -1162,9 +1215,9 @@ function HomeContent() {
               {documents.some((item) => item.pinned) && (
                 <div>
                   <div className="flex items-center justify-between px-3 pb-1 pt-4">
-                    <p className="text-xs font-medium tracking-wide text-neutral-400">釘選</p>
+                    <p className="text-xs font-medium tracking-wide text-neutral-400">{t("pinned")}</p>
                     {documents.every((item) => item.pinned) && !docSelectMode && (
-                      <button type="button" aria-label="多選" onClick={() => setDocSelectMode(true)} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200">
+                      <button type="button" aria-label={t("multiSelect")} onClick={() => setDocSelectMode(true)} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200">
                         <SelectIcon />
                       </button>
                     )}
@@ -1195,7 +1248,7 @@ function HomeContent() {
                     {index === 0 && !docSelectMode && (
                       <button
                         type="button"
-                        aria-label="多選"
+                        aria-label={t("multiSelect")}
                         onClick={() => setDocSelectMode(true)}
                         className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
                       >
@@ -1229,11 +1282,11 @@ function HomeContent() {
               <div className="grid grid-cols-2">
                 <button type="button" onClick={() => pinDocuments(selectedDocIds, true)} className="flex items-center justify-center gap-2 border-r border-neutral-200 py-1.5 text-sm text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">
                   <PinIcon />
-                  釘選
+                  {t("pinned")}
                 </button>
                 <button type="button" onClick={() => removeDocuments(selectedDocIds)} className="flex items-center justify-center gap-2 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950">
                   <TrashIcon />
-                  刪除
+                  {t("delete")}
                 </button>
               </div>
             ) : (
@@ -1242,7 +1295,7 @@ function HomeContent() {
                 onClick={() => setSettingsOpen(true)}
                 className="block w-full rounded-lg px-2 py-1.5 text-left text-sm text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-900 dark:hover:text-white"
               >
-                設定
+                {t("settings")}
               </button>
             )}
           </div>
@@ -1253,7 +1306,7 @@ function HomeContent() {
 
   const emptyState = (
     <div className="flex h-full flex-col items-center justify-center bg-white p-8 dark:bg-neutral-950">
-      <h1 className="mb-8 text-3xl font-medium text-neutral-900 dark:text-neutral-100">Where should we start?</h1>
+      <h1 className="mb-8 text-3xl font-medium text-neutral-900 dark:text-neutral-100">{t("startHint")}</h1>
       <form onSubmit={importUrl} className="w-full max-w-2xl">
         <div className="flex items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-3 shadow-sm focus-within:border-neutral-400 dark:border-neutral-700 dark:bg-neutral-900 dark:focus-within:border-neutral-500">
           <label className="cursor-pointer rounded-full p-2 text-neutral-900 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-neutral-800">
@@ -1266,11 +1319,11 @@ function HomeContent() {
             type="url"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="輸入 URL"
+            placeholder={t("urlPlaceholder")}
             className="flex-1 bg-transparent text-sm text-neutral-900 focus:outline-none placeholder:text-neutral-400 dark:text-neutral-100 dark:placeholder:text-neutral-500"
           />
           <button type="submit" disabled={importing} className="rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">
-            {importing ? "擷取中…" : "匯入"}
+            {importing ? t("importing") : t("import")}
           </button>
         </div>
         {importError && <p className="mt-3 text-center text-sm text-red-600 dark:text-red-400">{importError}</p>}
@@ -1283,24 +1336,43 @@ function HomeContent() {
   const insightPanel = (
     <div ref={insightRef} className="flex h-full min-h-0 flex-col bg-white dark:bg-neutral-950">
       <OverlayScroll className="min-h-0 flex-1">
-        <div className="p-4">
-          {!analysis && !analyzing && <p className="text-sm text-neutral-400">分析後，摘要和重點會出現在這裡。</p>}
-          {analyzing && analyzeProgress && <p className="mb-4 text-sm text-blue-600">正在分析 {analyzeProgress.current}/{analyzeProgress.total}</p>}
-          {analysis && (
+        <div className={`p-4 ${!analysis || analyzing || !hasContent ? "flex h-full min-h-full flex-col" : ""}`}>
+          {!hasContent && !analyzing && (
+            <StageEmpty icon={<AnalysisIcon />} text={t("importToAnalyze")} />
+          )}
+          {hasContent && analyzing && (
+            <StageEmpty icon={<MoleculeLoader />} text={t("analyzingArticle")} />
+          )}
+          {hasContent && !analysis && !analyzing && (
+            <StageEmpty icon={<AnalysisIcon />} text={t("analyzeReadyHint")}>
+              <div className="mt-5 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={startAnalysis}
+                  disabled={blocks.length === 0}
+                  className="rounded-lg bg-neutral-900 px-5 py-1.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                >
+                  {t("analyze")}
+                </button>
+                <AnalysisLanguageMenu value={analysisLanguage} onChange={chooseAnalysisLanguage} />
+              </div>
+            </StageEmpty>
+          )}
+          {analysis && !analyzing && (
             <div className={sectionClass}>
-              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">摘要</h3>
+              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("summary")}</h3>
               <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{analysis.summary}</p>
-              <p className="mt-3 text-xs font-medium text-green-600">已涵蓋全文</p>
-              {analysis.coverage.truncated && analysis.coverage.failedRanges && <p className="text-xs text-amber-600">部分批次失敗</p>}
-              {analysis.dropped > 0 && <p className="text-xs text-neutral-500">有 {analysis.dropped} 處重點無法對回原文，沒有標示。</p>}
+              <p className="mt-3 text-xs font-medium text-green-600">{t("coveredAll")}</p>
+              {analysis.coverage.truncated && analysis.coverage.failedRanges && <p className="text-xs text-amber-600">{t("partialBatchFailed")}</p>}
+              {analysis.dropped > 0 && <p className="text-xs text-neutral-500">{t("droppedHighlights", { count: analysis.dropped })}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
-                {CATEGORIES.map((c) => <span key={c.key} className={`rounded-full px-2.5 py-1 text-xs ${c.color}`}>{c.label}</span>)}
+                {CATEGORIES.map((c) => <span key={c.key} className={`rounded-full px-2.5 py-1 text-xs ${c.color}`}>{t(c.labelKey)}</span>)}
               </div>
             </div>
           )}
-          {analysis && analysis.keyPoints.length > 0 && (
+          {analysis && !analyzing && analysis.keyPoints.length > 0 && (
             <div className={sectionClass}>
-              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">要點</h3>
+              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("keyPoints")}</h3>
               <ul className="space-y-2">
                 {analysis.keyPoints.map((kp, i) => (
                   <li key={i}>
@@ -1310,9 +1382,9 @@ function HomeContent() {
               </ul>
             </div>
           )}
-          {analysis && analysis.outline.length > 0 && (
+          {analysis && !analyzing && analysis.outline.length > 0 && (
             <div className={sectionClass}>
-              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">大綱</h3>
+              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("outline")}</h3>
               <ul className="space-y-1.5">
                 {analysis.outline.map((o, i) => (
                   <li key={i}>
@@ -1322,16 +1394,16 @@ function HomeContent() {
               </ul>
             </div>
           )}
-          {highlights.length > 0 && (
+          {highlights.length > 0 && !analyzing && (
             <div className={sectionClass}>
-              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">重點</h3>
+              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("highlights")}</h3>
               <ul className="space-y-3">
                 {highlights.map((h) => {
                   const cat = CATEGORIES.find((c) => c.key === h.category);
                   return (
                     <li key={h.id}>
                       <button data-keep-focus onClick={() => { setSelectedHighlight(h.id); focusOn(h.blockId, undefined, h.start, h.end); }} className="text-left text-sm text-neutral-800 dark:text-neutral-200">
-                        <span className={`mr-2 rounded-full px-2 py-0.5 text-xs ${cat?.color}`}>{cat?.label}</span>
+                        <span className={`mr-2 rounded-full px-2 py-0.5 text-xs ${cat?.color}`}>{cat ? t(cat.labelKey) : ""}</span>
                         {h.quote}
                       </button>
                     </li>
@@ -1340,9 +1412,9 @@ function HomeContent() {
               </ul>
             </div>
           )}
-          {analysis && analysis.glossary.length > 0 && (
+          {analysis && !analyzing && analysis.glossary.length > 0 && (
             <div className={sectionClass}>
-              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">詞彙</h3>
+              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("glossary")}</h3>
               <ul className="space-y-2">
                 {analysis.glossary.map((g, i) => (
                   <li key={i}>
@@ -1354,9 +1426,9 @@ function HomeContent() {
               </ul>
             </div>
           )}
-          {analysis && analysis.questions.length > 0 && (
+          {analysis && !analyzing && analysis.questions.length > 0 && (
             <div className={sectionClass}>
-              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">思考問題</h3>
+              <h3 className="mb-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">{t("questions")}</h3>
               <ul className="list-inside list-decimal space-y-1.5 text-sm text-neutral-700 dark:text-neutral-300">
                 {analysis.questions.map((q, i) => <li key={i}>{q}</li>)}
               </ul>
@@ -1369,39 +1441,41 @@ function HomeContent() {
       </div>
       <div className="flex shrink-0 flex-col" style={{ height: notesHeight }}>
         <div className="flex items-center justify-between px-4 pt-3">
-          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{noteSelectMode ? "選擇筆記" : "我的筆記"}</h3>
-          {noteSelectMode ? (
+          <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">{noteSelectMode ? t("selectNotes") : t("myNotes")}</h3>
+          {hasContent && noteSelectMode ? (
             <div className="flex items-center">
               <button type="button" onClick={() => pinNotes(selectedNoteIds, true)} className="flex items-center gap-1 border-r border-neutral-200 px-2 py-1 text-xs text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800">
                 <PinIcon />
-                釘選
+                {t("pinned")}
               </button>
               <button type="button" onClick={() => removeNotes(selectedNoteIds)} className="flex items-center gap-1 px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950">
                 <TrashIcon />
-                刪除
+                {t("delete")}
               </button>
-              <button type="button" onClick={() => { setNoteSelectMode(false); setSelectedNoteIds([]); }} className="ml-1 rounded px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">取消</button>
+              <button type="button" onClick={() => { setNoteSelectMode(false); setSelectedNoteIds([]); }} className="ml-1 rounded px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t("cancel")}</button>
             </div>
-          ) : (
-            <button type="button" aria-label="多選筆記" onClick={() => setNoteSelectMode(true)} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800">
+          ) : hasContent ? (
+            <button type="button" aria-label={t("multiSelectNotes")} onClick={() => setNoteSelectMode(true)} className="rounded p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800">
               <SelectIcon />
             </button>
-          )}
+          ) : null}
         </div>
         <OverlayScroll className="min-h-0 flex-1">
-          <div className="space-y-3 px-4 py-3">
-            {notes.length === 0 && <p className="text-sm text-neutral-400">選取原文即可寫筆記。</p>}
+          <div className={`px-4 py-3 ${notes.length === 0 ? "flex h-full min-h-40 flex-col" : "space-y-3"}`}>
+            {notes.length === 0 && (
+              <StageEmpty icon={<NotesIcon />} text={hasContent ? t("notesEmpty") : t("importToNote")} />
+            )}
             {notes.map((n) => (
               <div key={n.id} className="group relative rounded-[20px] border border-neutral-200 p-3 dark:border-neutral-700">
                 {noteSelectMode && (
                   <span className="absolute top-3 right-3">
-                    <CheckCircle selected={selectedNoteIds.includes(n.id)} onClick={() => setSelectedNoteIds((current) => current.includes(n.id) ? current.filter((id) => id !== n.id) : [...current, n.id])} label="選取筆記" />
+                    <CheckCircle selected={selectedNoteIds.includes(n.id)} onClick={() => setSelectedNoteIds((current) => current.includes(n.id) ? current.filter((id) => id !== n.id) : [...current, n.id])} label={t("selectNote")} />
                   </span>
                 )}
                 {!noteSelectMode && (
                   <button
                     type="button"
-                    aria-label="筆記選單"
+                    aria-label={t("noteMenu")}
                     onClick={(event) => {
                       const rect = event.currentTarget.getBoundingClientRect();
                       setNoteMenu({ id: n.id, x: Math.max(8, rect.right - 148), y: rect.bottom });
@@ -1425,7 +1499,7 @@ function HomeContent() {
                     <span className="text-base font-bold text-neutral-900 dark:text-neutral-100">{n.content}</span>
                   </button>
                 )}
-                <p className="mt-1 line-clamp-2 text-xs text-neutral-500">{n.pinned ? "已釘選 · " : ""}{n.quote}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-neutral-500">{n.pinned ? t("pinnedPrefix") : ""}{n.quote}</p>
               </div>
             ))}
           </div>
@@ -1434,7 +1508,14 @@ function HomeContent() {
     </div>
   );
 
-  const articlePanel = doc ? (
+  const articlePanel = contentLoading ? (
+    <div className="flex h-full flex-col items-center justify-center bg-white dark:bg-neutral-950">
+      <div className="text-neutral-900 dark:text-neutral-100">
+        <ArticleLoadingIcon />
+      </div>
+      <p className="mt-4 text-sm text-neutral-500 dark:text-neutral-400">{t("loadingArticle")}</p>
+    </div>
+  ) : doc ? (
     <div className="flex h-full flex-col bg-white dark:bg-neutral-950">
       <div className="flex items-center gap-2 border-b border-neutral-200 px-6 py-3 dark:border-neutral-800">
         {renamingDocId === doc.id && renameSource === "toolbar" ? (
@@ -1452,35 +1533,28 @@ function HomeContent() {
         ) : (
           <button
             type="button"
-            title="點擊修改標題"
+            title={t("clickToRename")}
             onClick={() => startRenameDoc(doc, "toolbar")}
             className="min-w-0 max-w-xs truncate rounded-lg px-2 py-1 text-left text-sm font-medium text-neutral-900 hover:bg-neutral-50 dark:text-neutral-100 dark:hover:bg-neutral-800"
           >
             {doc.title}
           </button>
         )}
-        <button type="button" aria-label="縮小" title="縮小" onClick={() => changeViewZoom(-0.1)} className="rounded-lg border border-neutral-300 p-1.5 text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"><ZoomOutIcon /></button>
+        <button type="button" aria-label={t("zoomOut")} title={t("zoomOut")} onClick={() => changeViewZoom(-0.1)} className="rounded-lg border border-neutral-300 p-1.5 text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"><ZoomOutIcon /></button>
         <span className="w-11 text-center text-xs tabular-nums text-neutral-500">{Math.round(viewZoom * 100)}%</span>
-        <button type="button" aria-label="放大" title="放大" onClick={() => changeViewZoom(0.1)} className="rounded-lg border border-neutral-300 p-1.5 text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"><ZoomInIcon /></button>
+        <button type="button" aria-label={t("zoomIn")} title={t("zoomIn")} onClick={() => changeViewZoom(0.1)} className="rounded-lg border border-neutral-300 p-1.5 text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"><ZoomInIcon /></button>
         <button
           type="button"
-          aria-label={erasing ? "結束擦除" : "擦除高亮"}
+          aria-label={erasing ? t("stopErasing") : t("eraseHighlights")}
           aria-pressed={erasing}
-          title={erasing ? "結束擦除" : "擦除高亮"}
+          title={erasing ? t("stopErasing") : t("eraseHighlights")}
           onClick={toggleEraser}
           className={`rounded-lg border p-1.5 ${erasing ? "border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900" : "border-neutral-300 text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"}`}
         >
           <EraserIcon />
         </button>
         <div className="flex-1" />
-        <button
-          onClick={startAnalysis}
-          disabled={analyzing || blocks.length === 0}
-          className="rounded-lg bg-neutral-900 px-5 py-1.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
-        >
-          {analyzing ? (analyzeProgress ? `正在分析 ${analyzeProgress.current}/${analyzeProgress.total}` : "正在分析…") : "分析"}
-        </button>
-        <button onClick={exportMarkdown} className="rounded-lg border border-neutral-300 px-4 py-1.5 text-sm text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800">匯出</button>
+        <button onClick={exportMarkdown} className="rounded-lg border border-neutral-300 px-4 py-1.5 text-sm text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800">{t("export")}</button>
       </div>
 
       <OverlayScroll ref={readerRef} className="min-h-0 flex-1">
@@ -1490,7 +1564,7 @@ function HomeContent() {
           ))}
           {doc.sourceType === "pdf" ? (
             <div className={`mx-auto w-full ${widthClass}`}>
-              {blocks.length === 0 && <p className="mb-4 text-center text-sm text-neutral-500">這份 PDF 沒有可選取的文字層，仍可閱讀頁面。</p>}
+              {blocks.length === 0 && <p className="mb-4 text-center text-sm text-neutral-500">{t("pdfNoText")}</p>}
               <PdfReader
                 documentId={doc.id}
                 zoom={viewZoom}
@@ -1519,8 +1593,8 @@ function HomeContent() {
 
           {doc.lowConfidence && (
             <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-              抽出的內容可能含有網頁其他部分。
-              <button onClick={startAnalysis} className="ml-2 underline">仍要分析</button>
+              {t("lowConfidence")}
+              <button onClick={startAnalysis} className="ml-2 underline">{t("analyzeAnyway")}</button>
             </div>
           )}
 
@@ -1533,7 +1607,7 @@ function HomeContent() {
               const showPage = b.page && (!prevBlock || prevBlock.page !== b.page);
               return (
                 <div key={b.id} id={`block-${b.id}`} data-focus={focus?.blockId === b.id && focus.start == null ? "" : undefined} className="mb-5">
-                  {showPage && <p className="mb-2 text-xs text-neutral-400">第 {b.page} 頁</p>}
+                  {showPage && <p className="mb-2 text-xs text-neutral-400">{t("pageNumber", { page: b.page ?? 0 })}</p>}
                   {b.type === "heading" ? (
                     <h2 className="mb-3 mt-8 text-2xl font-bold">{renderBlockText(b)}</h2>
                   ) : (
@@ -1555,28 +1629,20 @@ function HomeContent() {
           <textarea
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
-            placeholder="寫下筆記…"
+            placeholder={t("notePlaceholder")}
             className="mb-3 w-64 rounded-lg border border-neutral-300 bg-white p-3 text-sm text-neutral-900 focus:border-neutral-400 focus:outline-none dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
             rows={3}
             autoFocus
             onKeyDown={(e) => { if (e.key === "Escape") setNoteDraft(null); }}
           />
           <div className="flex gap-2">
-            <button onClick={saveNote} className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700">儲存</button>
-            <button onClick={() => setNoteDraft(null)} className="rounded-lg border border-neutral-300 px-4 py-1.5 text-sm text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800">取消</button>
+            <button onClick={saveNote} className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700">{t("save")}</button>
+            <button onClick={() => setNoteDraft(null)} className="rounded-lg border border-neutral-300 px-4 py-1.5 text-sm text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800">{t("cancel")}</button>
           </div>
         </div>
       )}
     </div>
   ) : emptyState;
-
-  const fieldClass = "w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-400 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100";
-  const themeCard = (active: boolean) =>
-    `flex flex-col items-center gap-2 rounded-xl border px-4 py-5 text-sm ${
-      active
-        ? "border-neutral-200 bg-neutral-100 text-neutral-900 dark:border-neutral-600 dark:bg-neutral-800 dark:text-white"
-        : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
-    }`;
 
   return (
     <div
@@ -1598,109 +1664,14 @@ function HomeContent() {
         <div className="absolute inset-y-0 -left-1.5 w-3" />
       </div>
       <div className="shrink-0" style={{ width: insightWidth }}>{insightPanel}</div>
-      {settingsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-6" onMouseDown={closeSettings}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="settings-title"
-            className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl dark:bg-neutral-900"
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="mb-6 flex items-center justify-between">
-              <h2 id="settings-title" className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">設定</h2>
-              <button type="button" onClick={closeSettings} aria-label="關閉設定" className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white">
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            </div>
-            <form onSubmit={saveSettingsForm}>
-              <p className="mb-3 text-sm text-neutral-700 dark:text-neutral-300">外觀</p>
-              <div className="mb-2 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => chooseTheme("light")}
-                  className={themeCard(theme === "light")}
-                >
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364-1.414 1.414M7.05 16.95l-1.414 1.414m0-11.314L7.05 7.05m9.9 9.9 1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z" />
-                  </svg>
-                  淺色
-                </button>
-                <button
-                  type="button"
-                  onClick={() => chooseTheme("dark")}
-                  className={themeCard(theme === "dark")}
-                >
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M21 14.5A8.5 8.5 0 1110.5 3 7 7 0 0021 14.5z" />
-                  </svg>
-                  深色
-                </button>
-              </div>
-              <label className="mt-4 flex items-center justify-between gap-6 border-t border-neutral-200 py-4 dark:border-neutral-800">
-                <span className="shrink-0 text-sm text-neutral-800 dark:text-neutral-200">Base URL</span>
-                <input
-                  type="text"
-                  value={settingsForm.baseUrl}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, baseUrl: e.target.value })}
-                  placeholder="https://api.openai.com/v1"
-                  className={`${fieldClass} max-w-xs`}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-6 border-t border-neutral-200 py-4 dark:border-neutral-800">
-                <span className="shrink-0 text-sm text-neutral-800 dark:text-neutral-200">API Key</span>
-                <input
-                  type="password"
-                  value={settingsForm.apiKey}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, apiKey: e.target.value })}
-                  placeholder={settings?.hasApiKey ? "已儲存，留空則不更換" : "sk-..."}
-                  className={`${fieldClass} max-w-xs`}
-                  autoComplete="off"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-6 border-t border-neutral-200 py-4 dark:border-neutral-800">
-                <span className="shrink-0 text-sm text-neutral-800 dark:text-neutral-200">模型名稱</span>
-                <input
-                  type="text"
-                  value={settingsForm.model}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, model: e.target.value })}
-                  placeholder="gpt-4o-mini"
-                  className={`${fieldClass} max-w-xs`}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-6 border-t border-neutral-200 py-4 dark:border-neutral-800">
-                <span className="shrink-0 text-sm text-neutral-800 dark:text-neutral-200">上下文長度</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={settingsForm.contextTokens}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, contextTokens: parseInt(e.target.value, 10) || 32000 })}
-                  className={`${fieldClass} max-w-xs`}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-6 border-t border-neutral-200 py-4 dark:border-neutral-800">
-                <span className="shrink-0 text-sm text-neutral-800 dark:text-neutral-200">摘要語言</span>
-                <select
-                  value={settingsForm.summaryLanguage}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, summaryLanguage: e.target.value as SummaryLanguage })}
-                  className={`${fieldClass} max-w-xs`}
-                >
-                  <option value="follow">跟著文章</option>
-                  <option value="zh-tw">一律繁體中文</option>
-                </select>
-              </label>
-              <div className="mt-2 flex items-center justify-end gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
-                {settingsSaved && <span className="text-sm text-neutral-500 dark:text-neutral-400">已儲存</span>}
-                <button type="submit" className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200">
-                  儲存
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <SettingsDialog
+        open={settingsOpen}
+        settings={settings}
+        theme={theme}
+        onClose={closeSettings}
+        onThemeChange={chooseTheme}
+        onSaved={setSettings}
+      />
       {selectionMenu && (
         <div
           className="fixed z-40 -translate-x-1/2 rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
@@ -1708,15 +1679,15 @@ function HomeContent() {
           onMouseDown={(event) => event.preventDefault()}
         >
           <div className="flex items-center gap-1 text-xs">
-            {!selectionMenu.copyOnly && <button type="button" onClick={() => setMenuPanel(menuPanel === "color" ? null : "color")} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">高亮</button>}
-            {!selectionMenu.copyOnly && doc?.sourceType !== "pdf" && <button type="button" onClick={() => setMenuPanel(menuPanel === "size" ? null : "size")} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">字級</button>}
-            {!selectionMenu.copyOnly && doc?.sourceType !== "pdf" && <button type="button" onClick={() => setMenuPanel(menuPanel === "weight" ? null : "weight")} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">粗細</button>}
-            <button type="button" onClick={copySelection} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">複製</button>
-            {!selectionMenu.copyOnly && <button type="button" onClick={openNoteComposer} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">寫筆記</button>}
+            {!selectionMenu.copyOnly && <button type="button" onClick={() => setMenuPanel(menuPanel === "color" ? null : "color")} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t("highlight")}</button>}
+            {!selectionMenu.copyOnly && doc?.sourceType !== "pdf" && <button type="button" onClick={() => setMenuPanel(menuPanel === "size" ? null : "size")} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t("fontSize")}</button>}
+            {!selectionMenu.copyOnly && doc?.sourceType !== "pdf" && <button type="button" onClick={() => setMenuPanel(menuPanel === "weight" ? null : "weight")} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t("fontWeight")}</button>}
+            <button type="button" onClick={copySelection} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t("copy")}</button>
+            {!selectionMenu.copyOnly && <button type="button" onClick={openNoteComposer} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t("writeNote")}</button>}
           </div>
           {menuPanel === "color" && (
             <div className="mt-2 flex gap-2 px-1">
-              <button type="button" aria-label="底色" onClick={() => applyMark({ color: null })} className="h-5 w-5 rounded-full border border-neutral-300 bg-white dark:border-neutral-500 dark:bg-black" />
+              <button type="button" aria-label={t("noColor")} onClick={() => applyMark({ color: null })} className="h-5 w-5 rounded-full border border-neutral-300 bg-white dark:border-neutral-500 dark:bg-black" />
               {MARK_COLORS.map((color) => (
                 <button key={color} type="button" aria-label={color} onClick={() => applyMark({ color })} className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: color }} />
               ))}
@@ -1732,7 +1703,7 @@ function HomeContent() {
           {menuPanel === "weight" && (
             <div className="mt-2 flex gap-2 px-1">
               {WEIGHTS.map((item) => (
-                <button key={item.value} type="button" onClick={() => applyMark({ fontWeight: item.value })} className="rounded px-1.5 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">{item.label}</button>
+                <button key={item.value} type="button" onClick={() => applyMark({ fontWeight: item.value })} className="rounded px-1.5 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">{t(item.labelKey)}</button>
               ))}
             </div>
           )}
@@ -1745,18 +1716,18 @@ function HomeContent() {
       )}
       {docMenu && (
         <Menu x={docMenu.x} y={docMenu.y} onClose={() => setDocMenu(null)} items={[
-          { label: "更改標題", onClick: () => { const item = documents.find((entry) => entry.id === docMenu.id); if (item) startRenameDoc(item, "sidebar"); } },
-          { label: "釘選", onClick: () => { const item = documents.find((entry) => entry.id === docMenu.id); if (item) pinDocuments([item.id], !item.pinned); } },
-          { label: "多選", onClick: () => { setDocSelectMode(true); setSelectedDocIds([docMenu.id]); } },
-          { label: "刪除", onClick: () => removeDocuments([docMenu.id]), danger: true },
+          { label: t("renameTitle"), onClick: () => { const item = documents.find((entry) => entry.id === docMenu.id); if (item) startRenameDoc(item, "sidebar"); } },
+          { label: t("pinned"), onClick: () => { const item = documents.find((entry) => entry.id === docMenu.id); if (item) pinDocuments([item.id], !item.pinned); } },
+          { label: t("multiSelect"), onClick: () => { setDocSelectMode(true); setSelectedDocIds([docMenu.id]); } },
+          { label: t("delete"), onClick: () => removeDocuments([docMenu.id]), danger: true },
         ]} />
       )}
       {noteMenu && (
         <Menu x={noteMenu.x} y={noteMenu.y} onClose={() => setNoteMenu(null)} items={[
-          { label: "修改筆記", onClick: () => { const note = notes.find((entry) => entry.id === noteMenu.id); if (!note) return; setEditingNoteId(note.id); setEditNoteText(note.content); } },
-          { label: "釘選", onClick: () => { const note = notes.find((entry) => entry.id === noteMenu.id); if (note) pinNotes([note.id], !note.pinned); } },
-          { label: "多選", onClick: () => { setNoteSelectMode(true); setSelectedNoteIds([noteMenu.id]); } },
-          { label: "刪除", onClick: () => removeNotes([noteMenu.id]), danger: true },
+          { label: t("editNote"), onClick: () => { const note = notes.find((entry) => entry.id === noteMenu.id); if (!note) return; setEditingNoteId(note.id); setEditNoteText(note.content); } },
+          { label: t("pinned"), onClick: () => { const note = notes.find((entry) => entry.id === noteMenu.id); if (note) pinNotes([note.id], !note.pinned); } },
+          { label: t("multiSelect"), onClick: () => { setNoteSelectMode(true); setSelectedNoteIds([noteMenu.id]); } },
+          { label: t("delete"), onClick: () => removeNotes([noteMenu.id]), danger: true },
         ]} />
       )}
     </div>
@@ -1764,8 +1735,9 @@ function HomeContent() {
 }
 
 export default function Home() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<div className="flex h-screen items-center justify-center bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">讀取中…</div>}>
+    <Suspense fallback={<div className="flex h-screen items-center justify-center bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">{t("loading")}</div>}>
       <HomeContent />
     </Suspense>
   );

@@ -6,6 +6,7 @@ import { dataDir } from "@/lib/db";
 import { rmSync } from "node:fs";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ export async function GET(
 ) {
   const { id } = await params;
   const doc = getDocument(id);
-  if (!doc) return Response.json({ error: "找不到文件" }, { status: 404 });
+  if (!doc) return Response.json({ error: serverT("documentMissing") }, { status: 404 });
 
   const blocks = getBlocks(id);
   const analysisData = getAnalysis(id);
@@ -54,7 +55,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  if (!getDocument(id)) return Response.json({ error: "找不到文件" }, { status: 404 });
+  if (!getDocument(id)) return Response.json({ error: serverT("documentMissing") }, { status: 404 });
   rmSync(path.join(dataDir(), "files", id), { recursive: true, force: true });
   deleteDocument(id);
   return Response.json({ ok: true });

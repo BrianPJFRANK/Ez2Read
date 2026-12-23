@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type UIEvent } from "react";
+import { useI18n } from "@/components/LanguageProvider";
 
 type Props = {
   className?: string;
@@ -9,6 +10,7 @@ type Props = {
 };
 
 export const OverlayScroll = forwardRef<HTMLDivElement, Props>(function OverlayScroll({ className, children, onScroll }, forwarded) {
+  const { t } = useI18n();
   const inner = useRef<HTMLDivElement>(null);
   useImperativeHandle(forwarded, () => inner.current as HTMLDivElement);
   const hovering = useRef(false);
@@ -125,7 +127,7 @@ export const OverlayScroll = forwardRef<HTMLDivElement, Props>(function OverlayS
         <div
           role="scrollbar"
           aria-orientation="horizontal"
-          aria-label="左右移動"
+          aria-label={t("scrollHorizontal")}
           onPointerDown={dragX}
           className={`absolute bottom-0 left-0 z-10 h-1.5 cursor-ew-resize rounded-full bg-neutral-500/45 transition-opacity duration-200 dark:bg-neutral-300/45 ${thumb.opacity > 0 ? "" : "pointer-events-none"}`}
           style={{ width: thumb.width, transform: `translateX(${thumb.left}px)`, opacity: thumb.opacity }}

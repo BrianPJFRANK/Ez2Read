@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import type { Block, Highlight, Mark, Note } from "@/lib/types";
 import { findCompactRange, locateQuote } from "@/lib/text-match";
+import { useI18n } from "@/components/LanguageProvider";
 
 export type PdfFocus = { blockId: string; start: number | null; end: number | null };
 
@@ -53,8 +54,9 @@ type Box = {
 };
 
 export function PdfReader({ documentId, zoom, erasing, blocks, highlights, marks, notes, focus, readerRef, onSelect, onNoteHover }: Props) {
+  const { t } = useI18n();
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
   const dragAnchor = useRef<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const selectionPaintRef = useRef<HTMLDivElement>(null);
@@ -124,7 +126,7 @@ export function PdfReader({ documentId, zoom, erasing, blocks, highlights, marks
     let cancelled = false;
     let loading: { destroy: () => Promise<void> } | null = null;
     setPdf(null);
-    setError("");
+    setError(false);
     (async () => {
       try {
         const pdfjs = await import("pdfjs-dist");
@@ -138,7 +140,7 @@ export function PdfReader({ documentId, zoom, erasing, blocks, highlights, marks
         }
         setPdf(doc);
       } catch {
-        if (!cancelled) setError("無法顯示這份 PDF");
+        if (!cancelled) setError(true);
       }
     })();
     return () => {
@@ -207,8 +209,8 @@ export function PdfReader({ documentId, zoom, erasing, blocks, highlights, marks
     onSelect({ ...located, x: rect.left + rect.width / 2, y: rect.top, copyOnly: false });
   }
 
-  if (error) return <p className="text-center text-sm text-neutral-500">{error}</p>;
-  if (!pdf) return <p className="text-center text-sm text-neutral-500">正在載入頁面…</p>;
+  if (error) return <p className="text-center text-sm text-neutral-500">{t("pdfLoadFailed")}</p>;
+  if (!pdf) return <p className="text-center text-sm text-neutral-500">{t("pdfLoading")}</p>;
 
   return (
     <div ref={rootRef} data-pdf-root className="relative flex w-full flex-col gap-4" onPointerDown={onPointerDown} onMouseUp={onMouseUp}>

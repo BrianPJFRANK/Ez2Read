@@ -1,6 +1,7 @@
 import { createNote, listNotes } from "@/lib/db/notes";
 import { getBlocks } from "@/lib/db/documents";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -21,16 +22,16 @@ export async function POST(
 
   const { blockId, quote, start, end, content } = body;
   if (typeof blockId !== "string" || typeof quote !== "string" || typeof content !== "string") {
-    return Response.json({ error: "缺少欄位" }, { status: 400 });
+    return Response.json({ error: serverT("missingFields") }, { status: 400 });
   }
 
   const blocks = getBlocks(id);
   const block = blocks.find((b) => b.id === blockId);
-  if (!block) return Response.json({ error: "段落不存在" }, { status: 400 });
+  if (!block) return Response.json({ error: serverT("blockMissing") }, { status: 400 });
 
   const found = block.text.indexOf(quote);
   if (found === -1) {
-    return Response.json({ error: "引文不在該段落中" }, { status: 400 });
+    return Response.json({ error: serverT("quoteMissing") }, { status: 400 });
   }
 
   const note = createNote({

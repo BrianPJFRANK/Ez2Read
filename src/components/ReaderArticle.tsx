@@ -1,5 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
 import type { Block, ReaderNode } from "@/lib/types";
+import { useI18n } from "@/components/LanguageProvider";
 
 type Props = {
   nodes: ReaderNode[];
@@ -10,6 +13,7 @@ type Props = {
 };
 
 export function ReaderArticle({ nodes, blocks, title, focusedBlockId, renderBlock }: Props) {
+  const { t } = useI18n();
   const byId = new Map(blocks.map((block) => [block.id, block]));
   let skippedTitle = false;
 
@@ -114,7 +118,7 @@ export function ReaderArticle({ nodes, blocks, title, focusedBlockId, renderBloc
               </div>
               {node.kind === "file" && node.src ? <audio className="w-full px-3 pb-3" controls src={node.src} /> : null}
               {node.kind === "embed" && node.src ? (
-                <iframe className="h-48 w-full" src={node.src} title={node.title || "音頻"} allow="encrypted-media; picture-in-picture" />
+                <iframe className="h-48 w-full" src={node.src} title={node.title || t("audio")} allow="encrypted-media; picture-in-picture" />
               ) : null}
             </figure>
           );
@@ -125,7 +129,7 @@ export function ReaderArticle({ nodes, blocks, title, focusedBlockId, renderBloc
               key={`${node.src}-${index}`}
               className="mb-5 aspect-video w-full"
               src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(node.src)}`}
-              title="影片"
+              title={t("video")}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
             />
@@ -137,7 +141,7 @@ export function ReaderArticle({ nodes, blocks, title, focusedBlockId, renderBloc
               key={`${node.src}-${index}`}
               className="mb-5 aspect-video w-full"
               src={`https://player.vimeo.com/video/${encodeURIComponent(node.src)}`}
-              title="影片"
+              title={t("video")}
               allow="autoplay; fullscreen; picture-in-picture"
               allowFullScreen
             />

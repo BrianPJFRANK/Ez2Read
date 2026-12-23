@@ -11,6 +11,7 @@ import { dataDir } from "@/lib/db";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (contentType.includes("application/json")) {
     const body = await request.json();
     const url = typeof body.url === "string" ? body.url.trim() : "";
-    if (!url) return Response.json({ error: "缺少網址" }, { status: 400 });
+    if (!url) return Response.json({ error: serverT("missingUrl") }, { status: 400 });
 
     const existing = findDocumentByUrl(url);
     if (existing) {
@@ -53,16 +54,16 @@ export async function POST(request: NextRequest) {
   if (contentType.includes("multipart/form-data")) {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
-    if (!file) return Response.json({ error: "缺少檔案" }, { status: 400 });
+    if (!file) return Response.json({ error: serverT("missingFile") }, { status: 400 });
 
     if (file.size > MAX_FILE_SIZE) {
-      return Response.json({ error: "檔案超過 30 MB" }, { status: 422 });
+      return Response.json({ error: serverT("fileTooLarge") }, { status: 422 });
     }
 
     const name = file.name.toLowerCase();
     const ext = name.split(".").pop();
     if (!ext || !["pdf", "docx", "md", "markdown", "txt"].includes(ext)) {
-      return Response.json({ error: "第一版接受 PDF、DOCX、Markdown 和純文字檔" }, { status: 422 });
+      return Response.json({ error: serverT("unsupportedFile") }, { status: 422 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
     return Response.json({ id: doc.id, title: doc.title });
   }
 
-  return Response.json({ error: "不支援的請求格式" }, { status: 400 });
+  return Response.json({ error: serverT("unsupportedRequest") }, { status: 400 });
 }
 
 async function attachImages(documentId: string, reader: ReaderNode[] | null | undefined, images: PendingImage[]) {

@@ -116,15 +116,18 @@ export interface Mark {
   createdAt: string;
 }
 
-export type SummaryLanguage = "follow" | "zh-tw";
+export type SummaryLanguage = "follow" | "en" | "zh-Hans" | "zh-Hant";
+export type UiLanguage = "en" | "zh-Hans" | "zh-Hant";
 export type ReaderWidth = "narrow" | "medium" | "wide";
-export type ThemeMode = "light" | "dark";
+export type ThemeMode = "light" | "dark" | "system";
 
 export interface Settings {
   baseUrl: string;
   hasApiKey: boolean;
+  apiKeyLength: number;
   model: string;
   summaryLanguage: SummaryLanguage;
+  uiLanguage: UiLanguage;
   contextTokens: number;
   fontSize: number;
   readerWidth: ReaderWidth;

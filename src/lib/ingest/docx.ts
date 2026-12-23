@@ -1,6 +1,7 @@
 import mammoth from "mammoth";
 import { htmlToReader, type PendingImage } from "./html-reader";
 import type { Block, ReaderNode } from "@/lib/types";
+import { serverT } from "@/lib/i18n-server";
 
 export interface DocxIngestResult {
   title: string;
@@ -23,7 +24,7 @@ export async function ingestDocx(buffer: Buffer, fileName: string): Promise<Docx
     );
     const extracted = htmlToReader(result.value, "https://local.invalid/");
     if (extracted.blocks.length === 0) {
-      return { title: fileName, blocks: [], reader: null, images: [], error: "DOCX 沒有內容" };
+      return { title: fileName, blocks: [], reader: null, images: [], error: serverT("docxEmpty") };
     }
     return {
       title: fileName.replace(/\.docx$/i, ""),
@@ -32,6 +33,6 @@ export async function ingestDocx(buffer: Buffer, fileName: string): Promise<Docx
       images: extracted.images,
     };
   } catch {
-    return { title: fileName, blocks: [], reader: null, images: [], error: "DOCX 解析失敗" };
+    return { title: fileName, blocks: [], reader: null, images: [], error: serverT("docxFailed") };
   }
 }

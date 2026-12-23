@@ -13,6 +13,7 @@ import {
   type ReaderExtract,
 } from "./html-reader";
 import type { Block, ReaderNode } from "@/lib/types";
+import { serverT } from "@/lib/i18n-server";
 
 const TIMEOUT_MS = 15000;
 const MAX_HTML_BYTES = 5 * 1024 * 1024;
@@ -38,7 +39,7 @@ export async function ingestUrl(rawUrl: string): Promise<UrlIngestResult> {
   try {
     url = normalizeUrl(rawUrl);
   } catch {
-    return empty(rawUrl, "網址格式不正確");
+    return empty(rawUrl, serverT("invalidUrl"));
   }
 
   let res: Response;
@@ -52,15 +53,15 @@ export async function ingestUrl(rawUrl: string): Promise<UrlIngestResult> {
     });
     clearTimeout(timeout);
   } catch (err) {
-    const msg = err instanceof Error && err.name === "AbortError" ? "請求逾時" : "無法連線";
+    const msg = err instanceof Error && err.name === "AbortError" ? serverT("requestTimeout") : serverT("cannotConnect");
     return empty(url, msg);
   }
 
   const contentType = res.headers.get("content-type") ?? "";
-  if (!contentType.includes("text/html")) return empty(url, "這個網址不是 HTML 頁面");
+  if (!contentType.includes("text/html")) return empty(url, serverT("notHtml"));
 
   const html = await res.text();
-  if (html.length > MAX_HTML_BYTES) return empty(url, "網頁過大");
+  if (html.length > MAX_HTML_BYTES) return empty(url, serverT("pageTooLarge"));
 
   const prepared = prepareDocument(html, url);
   const pageTitle = prepared.doc.querySelector("title")?.textContent?.trim()
@@ -98,7 +99,7 @@ export async function ingestUrl(rawUrl: string): Promise<UrlIngestResult> {
   }
 
   if (!extracted || extracted.blocks.reduce((sum, block) => sum + block.text.length, 0) < 50) {
-    return empty(title || url, "抽不到正文");
+    return empty(title || url, serverT("noArticle"));
   }
 
   const extractedLen = extracted.blocks.reduce((sum, block) => sum + block.text.length, 0);

@@ -1,6 +1,7 @@
 import { extractText } from "unpdf";
 import { buildBlocks } from "./blocks";
 import type { Block } from "@/lib/types";
+import { serverT } from "@/lib/i18n-server";
 
 export interface PdfIngestResult {
   title: string;
@@ -32,6 +33,6 @@ export async function ingestPdf(buffer: ArrayBuffer, fileName: string): Promise<
       blocks: buildBlocks(segments),
     };
   } catch (err) {
-    return { title: fileName, blocks: [], error: "PDF 解析失敗" };
+    return { title: fileName, blocks: [], error: serverT("pdfFailed") };
   }
 }

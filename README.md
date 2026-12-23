@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ez2Read
 
-## Getting Started
+<p align="center">
+  <img src="public/icon.png" alt="Ez2Read icon" width="96" height="96" />
+</p>
 
-First, run the development server:
+Ez2Read is a local-first reading workbench. Paste a URL or open a document, read the cleaned article, then ask a model you configure to mark important passages, write a summary, and keep your notes next to the original text.
+
+Articles, analysis, notes, and the API key stay on this computer. There is no account and no cloud sync.
+
+The interface is in Traditional Chinese.
+
+## Screenshots
+
+**Import a URL or a file**
+
+![Import screen](docs/screenshots/home.png)
+
+**Read the source, with highlights and a side panel for summary, key points, and notes**
+
+![Reading workbench](docs/screenshots/reader.png)
+
+**Choose the model, appearance, and summary language**
+
+![Settings](docs/screenshots/settings.png)
+
+## What it does
+
+- Import a public web page, PDF, DOCX, Markdown, or plain text file.
+- Extract the title and body, then show the full text in a reading layout.
+- Analyze the article with any OpenAI-compatible API, including a local endpoint.
+- Highlight claims, evidence, definitions, and conclusions on the original text. Quotes that cannot be matched back to the source are dropped.
+- Jump from a key point, outline item, glossary entry, or note back to the sentence it came from.
+- Select text to highlight it, change size or weight, copy it, or write a note.
+- Export the summary, highlights, reasons, and notes as Markdown.
+- Keep a local library, pin items, rename titles, and restore the last reading position.
+
+## Download
+
+Windows builds are published on [GitHub Releases](https://github.com/BrianPJFRANK/Ez2Read/releases).
+
+1. Download `Ez2Read-Setup-0.1.0.exe`.
+2. Run the installer.
+3. Open Ez2Read from the desktop or Start menu.
+
+The current installer is unsigned, so Windows may warn about an unknown publisher.
+
+Desktop data is stored in `%APPDATA%\Ez2Read\data`.
+
+## Run from source
+
+Requires Node.js 22 or later.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Development data is stored in `data/` inside the project. That folder is gitignored.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To build the Windows installer:
 
-## Learn More
+```bash
+npm run desktop:pack
+```
 
-To learn more about Next.js, take a look at the following resources:
+The installer is written to `release/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Model setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open **設定** and enter:
 
-## Deploy on Vercel
+- Base URL
+- API key
+- Model name
+- Context length
+- Summary language
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The key is stored only in the local database. The settings screen does not show a saved key again.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Privacy
+
+Ez2Read fetches pages and files on the local machine, calls the model endpoint you configure, and writes results to SQLite on disk. Nothing is uploaded to an Ez2Read server.
+
+## Stack
+
+Next.js, React, TypeScript, Tailwind CSS, SQLite, and Electron for the Windows app.

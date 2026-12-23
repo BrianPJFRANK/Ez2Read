@@ -4,6 +4,7 @@ import { createReadStream, statSync } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -20,17 +21,17 @@ export async function GET(
 ) {
   const { id } = await params;
   const stored = getStoredFile(id);
-  if (!stored) return new Response("找不到檔案", { status: 404 });
+  if (!stored) return new Response(serverT("fileMissing"), { status: 404 });
 
   const absolute = path.resolve(dataDir(), stored.relativePath);
   const root = path.resolve(dataDir()) + path.sep;
-  if (!absolute.startsWith(root)) return new Response("找不到檔案", { status: 404 });
+  if (!absolute.startsWith(root)) return new Response(serverT("fileMissing"), { status: 404 });
 
   let size = 0;
   try {
     size = statSync(absolute).size;
   } catch {
-    return new Response("找不到檔案", { status: 404 });
+    return new Response(serverT("fileMissing"), { status: 404 });
   }
 
   const type = contentType(stored.originalName);

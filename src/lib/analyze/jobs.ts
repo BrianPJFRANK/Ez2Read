@@ -1,4 +1,5 @@
 import type { ProgressEvent } from "./run";
+import { serverT } from "@/lib/i18n-server";
 
 export interface Job {
   events: ProgressEvent[];
@@ -29,7 +30,7 @@ export function emit(id: string, e: ProgressEvent) {
   const job = getOrCreateJob(id);
   job.events.push(e);
   if (e.type === "done") { job.done = true; job.running = false; }
-  if (e.type === "error") { job.error = e.message ?? "分析失敗"; job.running = false; }
+  if (e.type === "error") { job.error = e.message ?? serverT("analysisFailed"); job.running = false; }
   for (const l of job.listeners) l(e);
 }
 

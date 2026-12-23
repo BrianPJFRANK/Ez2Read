@@ -1,6 +1,7 @@
 import { runAnalysis } from "@/lib/analyze/run";
 import { getOrCreateJob, emit } from "@/lib/analyze/jobs";
 import type { NextRequest } from "next/server";
+import { serverT } from "@/lib/i18n-server";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ export async function POST(
   const job = getOrCreateJob(id);
 
   if (job.running) {
-    return Response.json({ error: "這篇文章正在分析中" }, { status: 409 });
+    return Response.json({ error: serverT("analysisRunning") }, { status: 409 });
   }
 
   job.running = true;
@@ -21,7 +22,7 @@ export async function POST(
   job.events = [];
 
   runAnalysis(id, (e) => emit(id, e)).catch((err) => {
-    emit(id, { type: "error", message: err instanceof Error ? err.message : "分析失敗" });
+    emit(id, { type: "error", message: err instanceof Error ? err.message : serverT("analysisFailed") });
   });
 
   return Response.json({ started: true });

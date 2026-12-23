@@ -8,6 +8,7 @@ import { buildChunkPrompt, buildMergePrompt } from "./prompt";
 import { chatCompletion, parseJson } from "./llm";
 import { validateMerge } from "./merge";
 import type { Coverage, Highlight } from "@/lib/types";
+import { serverT } from "@/lib/i18n-server";
 
 const RESPONSE_RESERVE = 4000;
 
@@ -31,14 +32,14 @@ interface StoredCandidate {
 export async function runAnalysis(documentId: string, onEvent: (e: ProgressEvent) => void) {
   const settings = getSettings();
   const apiKey = getApiKey();
-  if (!apiKey) throw new Error("尚未設定 API key");
+  if (!apiKey) throw new Error(serverT("noApiKey"));
 
   const db = getDb();
   const doc = db.prepare("SELECT * FROM documents WHERE id = ?").get(documentId) as { id: string; title: string } | undefined;
-  if (!doc) throw new Error("找不到文件");
+  if (!doc) throw new Error(serverT("documentMissing"));
 
   const blocks = getBlocks(documentId);
-  if (blocks.length === 0) throw new Error("文件沒有段落");
+  if (blocks.length === 0) throw new Error(serverT("noBlocks"));
 
   const contentBudget = settings.contextTokens - RESPONSE_RESERVE;
   const chunks = chunkBlocks(blocks, contentBudget);
@@ -145,7 +146,7 @@ export async function runAnalysis(documentId: string, onEvent: (e: ProgressEvent
     }
   }
 
-  if (chunkSummaries.length === 0) throw new Error("所有批次都失敗，無法產生分析");
+  if (chunkSummaries.length === 0) throw new Error(serverT("allBatchesFailed"));
 
   const candidateIds = new Set(storedCandidates.map((c) => c.candidateId));
 
