@@ -8,7 +8,7 @@ Articles, analysis, notes, and the API key stay on this computer. There is no ac
 
 The interface is in Traditional Chinese.
 
-![Import screen](docs\screenshots\image.png)
+![Import screen](docs/screenshots/image.png)
 
 ## What it does
 
