@@ -1,8 +1,6 @@
 # Ez2Read
 
-<p align="center">
-  <img src="public/icon.png" alt="Ez2Read icon" width="96" height="96" />
-</p>
+![Ez2Read icon](public/icon.png)
 
 Ez2Read is a local-first reading workbench. Paste a URL or open a document, read the cleaned article, then ask a model you configure to mark important passages, write a summary, and keep your notes next to the original text.
 
@@ -10,19 +8,7 @@ Articles, analysis, notes, and the API key stay on this computer. There is no ac
 
 The interface is in Traditional Chinese.
 
-## Screenshots
-
-**Import a URL or a file**
-
-![Import screen](docs/screenshots/home.png)
-
-**Read the source, with highlights and a side panel for summary, key points, and notes**
-
-![Reading workbench](docs/screenshots/reader.png)
-
-**Choose the model, appearance, and summary language**
-
-![Settings](docs/screenshots/settings.png)
+![Import screen](docs\screenshots\image.png)
 
 ## What it does
 
@@ -39,7 +25,7 @@ The interface is in Traditional Chinese.
 
 Windows builds are published on [GitHub Releases](https://github.com/BrianPJFRANK/Ez2Read/releases).
 
-1. Download `Ez2Read-Setup-0.1.0.exe`.
+1. Download `Ez2Read-Setup-1.0.0.exe`.
 2. Run the installer.
 3. Open Ez2Read from the desktop or Start menu.
 
@@ -70,13 +56,12 @@ The installer is written to `release/`.
 
 ## Model setup
 
-Open **設定** and enter:
+Open **Settings** and enter:
 
 - Base URL
 - API key
 - Model name
 - Context length
-- Summary language
 
 The key is stored only in the local database. The settings screen does not show a saved key again.
 
